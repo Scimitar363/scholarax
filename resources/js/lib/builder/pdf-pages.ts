@@ -8,14 +8,24 @@ let worker: Worker | null = null;
 
 /** Load the PDF libraries, which are large and only needed for previews. */
 async function load() {
-    const [{ renderPdf }, reader, { default: PdfWorker }] = await Promise.all([
+    const [{ renderPdf }, reader, { default: workerUrl }] = await Promise.all([
         import('@/layouts/builder/pdf/render'),
         import('pdfjs-dist/legacy/build/pdf.mjs'),
-        import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker'),
+        import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
     ]);
 
     if (worker === null) {
-        worker = new PdfWorker();
+        const script = await fetch(workerUrl).then((response) => {
+            if (!response.ok) {
+                throw new Error('Could not load PDF worker script.');
+            }
+
+            return response.text();
+        });
+        const blobUrl = URL.createObjectURL(
+            new Blob([script], { type: 'text/javascript' }),
+        );
+        worker = new Worker(blobUrl, { type: 'module' });
         reader.GlobalWorkerOptions.workerPort = worker;
     }
 
